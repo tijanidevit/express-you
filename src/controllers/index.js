@@ -1,3 +1,5 @@
-module.exports = {
-    testController: require('./v1/test.controller')
+import testController from './v1/test.controller.js';
+
+export {
+    testController
 };

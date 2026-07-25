@@ -1,3 +1,5 @@
-module.exports = {
-    homeController: require('./home.controller')
+import homeController from './home.controller.js';
+
+export {
+    homeController
 };

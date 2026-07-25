@@ -1,10 +1,10 @@
-const express = require('express');
+import express from 'express';
+import { serverConfig } from './config/index.js';
+import apiRoutes from './routes/index.js';
 
-const { serverConfig } = require('./config');
-const apiRoutes = require('./routes');
 const app = express();
 
-const {PORT} = serverConfig
+const {PORT} = serverConfig;
 
 
 app.use('/api', apiRoutes);

@@ -1,5 +1,6 @@
-const env = require('dotenv').config();
+import dotenv from 'dotenv';
+dotenv.config();
 
-module.exports = {
-    PORT: process.env.PORT,
+export default {
+    PORT: process.env.PORT || 3000,
 };

@@ -1,4 +1,4 @@
-const { StatusCodes } = require("http-status-codes");
+import { StatusCodes } from "http-status-codes";
 
 const get = (req, res) => {
     return res.status(StatusCodes.OK).json({
@@ -6,6 +6,6 @@ const get = (req, res) => {
     });
 };
 
-module.exports = {
+export default {
     get
 };

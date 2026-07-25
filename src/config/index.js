@@ -1,4 +1,7 @@
-module.exports = {
-    serverConfig: require('./server'),
-    Logger: require('./logger')
-}
+import serverConfig from './server.js';
+import Logger from './logger.js';
+
+export {
+    serverConfig,
+    Logger
+};
