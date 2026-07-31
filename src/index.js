@@ -3,6 +3,7 @@ import { serverConfig } from './config/index.js';
 import apiRoutes from './routes/index.js';
 
 const app = express();
+app.use(express.json());
 
 const {PORT} = serverConfig;
 

@@ -1,5 +1,2 @@
-import homeController from './home.controller.js';
-
-export {
-    homeController
-};
+export * as authService from './auth/auth.service.js';
+export * as jtwService from './auth/jwt.service.js';

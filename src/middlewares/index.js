@@ -1,5 +1,2 @@
-import homeController from './home.controller.js';
-
-export {
-    homeController
-};
+export {default as validationMiddleware} from './validation.middleware.js';
+export { default as errorMiddleware } from './error.middleware.js';

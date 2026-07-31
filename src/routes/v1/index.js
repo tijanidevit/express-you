@@ -1,8 +1,8 @@
 import express from 'express';
-import { testController } from '../../controllers/index.js';
+import authRouter from './auth.routes.js';
 
 const router = express.Router();
 
-router.get('/', testController.get);
+router.use('/auth', authRouter);
 
 export default router;
