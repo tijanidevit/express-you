@@ -5,11 +5,25 @@ import * as refreshTokenRepository from '../../repositories/refresh-token.reposi
 import { AppError } from '../../utils/index.js';
 import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
-import { jtwService } from '../index.js';
+import { jwtService } from '../index.js';
 import prisma from '../../prisma/client.js';
 import { sha256 } from '../../utils/hash.js';
+import jwtConfig from '../../config/jwt.js';
+import ms from "ms";
+import { emailQueue } from '../../queues/email.queue.js';
+import { serverConfig } from '../../config/index.js';
 
+const generateAccessAndRefreshTokens = async(user, tx) => {
+    const accessToken = jwtService.generateAccessToken(user);
+    const refreshToken = jwtService.generateRefreshToken(user);
 
+    await refreshTokenRepository.create({data:{
+        userId: user.id,
+        token: sha256(refreshToken),
+        expiresAt: new Date(Date.now() + ms(jwtConfig.refreshToken.expiresIn))
+    }}, tx);
+    return { accessToken, refreshToken };
+}
 
 export const register = async (data) => {
     const { email, password } = data;
@@ -32,20 +46,23 @@ export const register = async (data) => {
             expiresAt: new Date(Date.now() + 30 * 60 * 1000), // 30 minutes
         }, tx);
 
-        const accessToken = jtwService.generateAccessToken(user);
-        const refreshToken = jtwService.generateRefreshToken(user);
-
-        await refreshTokenRepository.create({
-            userId: user.id,
-            token: sha256(refreshToken),
-            expiresAt: new Date(Date.now() + 24 + 7 * 3600 * 1000) // 7 days
-        })
+        const { accessToken, refreshToken } = await generateAccessAndRefreshTokens(user, tx);
 
         return {user, accessToken, refreshToken};
     });
 
-
-    // TODO:  send email verification 
+    emailQueue.add(
+        'verify-email',
+        {
+            to: email,
+            subject: 'Email Verification',
+            html: `<a href="${serverConfig.APP_URL}/verify-email?token=${emailToken}">Verify Email</a>`,
+        },
+        {
+            delay: 10000,
+            attempts: 3,
+        }
+    );
     return response;
 }
 
@@ -53,9 +70,9 @@ export const register = async (data) => {
 export const login = async(data) => {
     const {email, password} = data;
 
-    const user = await userRepository.findAuthUserByEmail(email);
-
     const errorMessage = 'Invalid login credentials. Please try again.';
+
+    const user = await userRepository.findAuthUserByEmail(email);
 
     if(!user){
         throw new AppError(errorMessage, StatusCodes.UNAUTHORIZED);
@@ -67,8 +84,7 @@ export const login = async(data) => {
         throw new AppError(errorMessage, StatusCodes.UNAUTHORIZED);
     }
 
-    const accessToken = jtwService.generateAccessToken(user);
-    const refreshToken = jtwService.generateRefreshToken(user);
+    const { accessToken, refreshToken } = await generateAccessAndRefreshTokens(user, prisma);
 
     return { user, accessToken, refreshToken };
 }

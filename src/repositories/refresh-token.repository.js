@@ -5,10 +5,17 @@ export const create = (data, db = prisma) => {
 }
 
 export const fetchByUserId = (userId) => {
-    return prisma.refreshToken.findUnique({
+    return prisma.refreshToken.findMany({
         where: {
-            userId
-        }
+            userId,
+            revokedAt: null,
+            expiresAt: {
+                gte: new Date(),
+            },
+        },
+        orderBy: {
+            createdAt: 'desc',
+        },
     })
 }
 
