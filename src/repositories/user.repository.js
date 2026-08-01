@@ -31,9 +31,9 @@ export async function findAuthUserByEmail(email) {
     });
 }
 
-export const update = async (email, data) => {
-    return await prisma.user.update({
-        where: { email: email },
+export const updateById = async (id, data, db = prisma) => {
+    return await db.user.update({
+        where: { id: id },
         data: data
     })
 }

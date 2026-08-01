@@ -1,4 +1,4 @@
-import { jwtConfig } from "../../config";
+import { jwtConfig } from "../../config/index.js";
 import jwt from 'jsonwebtoken';
 
 export const generateAccessToken = ({ id, email }) => {

@@ -22,6 +22,19 @@ export const findByUserId = (userId) => {
     });
 }
 
+
+export const findByUserIdAndToken = (userId, token) => {
+    return prisma.emailVerificationToken.findFirst({
+        where: {
+            userId,
+            token
+        },
+        include: {
+            user: true
+        }
+    });
+}
+
 export const deleteByToken = (token) => {
     return prisma.emailVerificationToken.delete({
         where: {

@@ -23,7 +23,7 @@ model User {
 
   emailVerifiedAt DateTime?
 
-  emailVerificationTokens EmailVerificationToken[]
+  emailVerificationToken EmailVerificationToken?
   refreshTokens RefreshToken[]
   auditLogs               AuditLog[]
 }
@@ -34,7 +34,7 @@ model EmailVerificationToken {
   token     String   @unique
   expiresAt DateTime
 
-  userId String
+  userId String @unique
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())

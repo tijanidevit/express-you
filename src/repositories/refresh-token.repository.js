@@ -19,8 +19,29 @@ export const fetchByUserId = (userId) => {
     })
 }
 
+export const fetchByUserIdAndToken = (userId, token) => {
+    return prisma.refreshToken.findFirst({
+        where: {
+            userId,
+            revokedAt: null,
+            expiresAt: {
+                gte: new Date(),
+            },
+            token,
+        }
+    })
+}
+
 export const fetchByToken = (token) => {
     return prisma.refreshToken.findUnique({
+        where: {
+            token
+        }
+    })
+}
+
+export const deleteByToken = (token) => {
+    return prisma.refreshToken.delete({
         where: {
             token
         }
