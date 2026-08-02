@@ -12,25 +12,44 @@ datasource db {
   provider = "postgresql"
 }
 
+// ---------------------------------------------------------------------------
+// User
+// ---------------------------------------------------------------------------
+
 model User {
-  id        String   @id @default(uuid())
-  name      String
-  email     String   @unique
-  password  String
-  role      String   @default("USER")
+  id       String @id @default(uuid())
+  name     String
+  email    String @unique
+  phone    String @unique
+  password String
+
+  role String @default("CUSTOMER") // CUSTOMER | COURIER | PROVIDER | ADMIN
+
+  emailVerifiedAt DateTime? // null = not verified
+  suspendedAt     DateTime? // null = active
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  emailVerifiedAt DateTime?
-
   emailVerificationToken EmailVerificationToken?
-  refreshTokens RefreshToken[]
-  auditLogs               AuditLog[]
+  refreshTokens          RefreshToken[]
+  auditLogs              AuditLog[]
+  addresses              CustomerAddress[]
+  stores                 Store[]
+  courierProfile         CourierProfile?
+
+  tasksAsCustomer Task[]         @relation("TaskCustomer")
+  tasksAsProvider Task[]         @relation("TaskProvider")
+  tasksAsCourier  Task[]         @relation("TaskCourier")
+  timelineEvents  TaskTimeline[]
 }
 
-model EmailVerificationToken {
-  id String @id @default(uuid())
+// ---------------------------------------------------------------------------
+// Auth
+// ---------------------------------------------------------------------------
 
+model EmailVerificationToken {
+  id        String   @id @default(uuid())
   token     String   @unique
   expiresAt DateTime
 
@@ -42,30 +61,242 @@ model EmailVerificationToken {
   @@index([token])
 }
 
-model AuditLog {
-  id String @id @default(uuid())
-
-  action String
-
-  userId String?
-  user   User?   @relation(fields: [userId], references: [id])
-
-  createdAt DateTime @default(now())
-}
-
 model RefreshToken {
-  id String @id @default(uuid())
-
+  id    String @id @default(uuid())
   token String @unique
 
-  userId String?
-  user   User?   @relation(fields: [userId], references: [id])
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   expiresAt DateTime
-
   revokedAt DateTime?
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
 
   @@index([userId])
   @@index([expiresAt])
+}
+
+// ---------------------------------------------------------------------------
+// Audit
+// ---------------------------------------------------------------------------
+
+model AuditLog {
+  id     String @id @default(uuid())
+  action String
+
+  userId   String?
+  user     User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+  metadata Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([action])
+}
+
+// ---------------------------------------------------------------------------
+// Customer Address — immutable by business rule (no updatedAt)
+// ---------------------------------------------------------------------------
+
+model CustomerAddress {
+  id String @id @default(uuid())
+
+  customerId String
+  customer   User   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  label     String? // e.g. "Home", "Work"
+  address   String
+  latitude  Decimal
+  longitude Decimal
+
+  isDefault Boolean @default(false)
+
+  createdAt DateTime @default(now())
+
+  tasks Task[]
+
+  @@index([customerId])
+  @@index([isDefault])
+}
+
+// ---------------------------------------------------------------------------
+// Store
+// ---------------------------------------------------------------------------
+
+model Store {
+  id          String @id @default(uuid())
+  ownerId     String
+  owner       User   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name        String
+  description String
+  address     String
+  latitude    Decimal
+  longitude   Decimal
+
+  status String @default("ACTIVE") // ACTIVE | INACTIVE | SUSPENDED
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  menuItems MenuItem[]
+  tasks     Task[]
+
+  @@index([ownerId])
+  @@index([status])
+  @@index([latitude, longitude])
+}
+
+// ---------------------------------------------------------------------------
+// Menu Item
+// ---------------------------------------------------------------------------
+
+model MenuItem {
+  id      String @id @default(uuid())
+  storeId String
+  store   Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  name        String
+  description String
+  price       Decimal
+
+  unavailableAt DateTime? // null = available
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  taskItems TaskItem[]
+
+  @@index([storeId])
+}
+
+// ---------------------------------------------------------------------------
+// Courier Profile
+// ---------------------------------------------------------------------------
+
+model CourierProfile {
+  id     String @id @default(uuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  vehicleType        String
+  plateNumber        String  @unique
+  isOnline           Boolean @default(false)
+  currentLatitude    Decimal
+  currentLongitude   Decimal
+  lastLocationUpdate DateTime
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([isOnline])
+  @@index([currentLatitude, currentLongitude])
+}
+
+// ---------------------------------------------------------------------------
+// Task
+// ---------------------------------------------------------------------------
+
+model Task {
+  id String @id @default(uuid())
+
+  customerId String
+  customer   User   @relation("TaskCustomer", fields: [customerId], references: [id], onDelete: Cascade)
+
+  providerId String
+  provider   User   @relation("TaskProvider", fields: [providerId], references: [id], onDelete: Cascade)
+
+  storeId String
+  store   Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  deliveryAddressId String
+  deliveryAddress   CustomerAddress @relation(fields: [deliveryAddressId], references: [id])
+
+  status String @default("CREATED")
+  // CREATED | PAYMENT_CONFIRMED | WAITING_FOR_DISPATCH | MATCHING |
+  // ASSIGNED | ACCEPTED | ARRIVED_AT_PICKUP | READY_FOR_PICKUP |
+  // PICKED_UP | IN_TRANSIT | DELIVERED | COMPLETED |
+  // CANCELLED | REJECTED | EXPIRED | FAILED
+
+  courierId String?
+  courier   User?   @relation("TaskCourier", fields: [courierId], references: [id], onDelete: SetNull)
+
+  estimatedPreparationTime DateTime?
+  estimatedDispatchTime     DateTime?
+  estimatedPickupTime       DateTime?
+  estimatedDeliveryTime     DateTime?
+
+  // subtotal = sum of (TaskItem.priceAtOrder * TaskItem.quantity)
+  // Denormalized here so queries don't need to aggregate items every time.
+  subtotal    Decimal
+  deliveryFee Decimal
+  distanceKm  Decimal
+
+  notes String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items    TaskItem[]
+  timeline TaskTimeline[]
+
+  @@index([customerId])
+  @@index([providerId])
+  @@index([courierId])
+  @@index([storeId])
+  @@index([status])
+  @@index([deliveryAddressId])
+}
+
+// ---------------------------------------------------------------------------
+// Task Item — one row per line item in an order.
+//
+// priceAtOrder is a snapshot of MenuItem.price at the moment the order was
+// placed. MenuItem.price can change after ordering; this record must not.
+// menuItemId is nullable so the record survives even if the item is deleted.
+// ---------------------------------------------------------------------------
+
+model TaskItem {
+  id     String @id @default(uuid())
+  taskId String
+  task   Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  menuItemId String?
+  menuItem   MenuItem? @relation(fields: [menuItemId], references: [id], onDelete: SetNull)
+
+  name         String  // snapshot of the item name at order time
+  priceAtOrder Decimal // snapshot of the price at order time
+  quantity     Int
+
+  createdAt DateTime @default(now())
+
+  @@index([taskId])
+  @@index([menuItemId])
+}
+
+// ---------------------------------------------------------------------------
+// Task Timeline — append-only event log for a task.
+// See architectural-decisions.md for full design rationale.
+// ---------------------------------------------------------------------------
+
+model TaskTimeline {
+  id     String @id @default(uuid())
+  taskId String
+  task   Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  type String
+  // STATUS_CHANGED | ASSIGNED | REASSIGNED | ACCEPTED | REJECTED |
+  // CANCELLED | ARRIVED_AT_PICKUP | PICKED_UP | DELIVERED | COMPLETED |
+  // PREPARATION_TIME_SET | NOTE_ADDED | SYSTEM_TIMEOUT | ...
+
+  actorId String? // null = system-generated event
+  actor   User?   @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  payload Json? // event-specific data; shape varies by type
+
+  createdAt DateTime @default(now())
+
+  @@index([taskId])
+  @@index([type])
+  @@index([actorId])
 }

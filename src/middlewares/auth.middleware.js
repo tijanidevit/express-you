@@ -1,20 +1,27 @@
 import { AppError } from "../utils/index.js";
 import { jwtService } from "../services/index.js";
 import { StatusCodes } from "http-status-codes";
+import * as userRepository from "../repositories/user.repository.js";
 
-export const authenticate = (req, res, next) =>{
+export const authenticate = async (req, res, next) => {
     const authHeader = req.headers['authorization'];
     if(!authHeader) 
-        throw new AppError('Unauthorized', StatusCodes.UNAUTHORIZED);
+        return next(new AppError('Unauthorized', StatusCodes.UNAUTHORIZED));
     
     const token = authHeader.split(' ')[1];
     if (!token) {
-        throw new AppError('Unauthorized', StatusCodes.UNAUTHORIZED);
+        return next(new AppError('Unauthorized', StatusCodes.UNAUTHORIZED));
     }
     
     try {
         const decodedToken = jwtService.verifyAccessToken(token);
-        req.user = decodedToken;
+
+        const user = await userRepository.findById(decodedToken.sub);
+        if (!user) {
+            return next(new AppError('Unauthorized', StatusCodes.UNAUTHORIZED));
+        }
+
+        req.user = user;
         next();
     } catch (error) {
         next(new AppError('Unauthorized', StatusCodes.UNAUTHORIZED));

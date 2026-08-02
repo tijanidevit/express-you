@@ -22,7 +22,7 @@ export async function login(req, res, next) {
 }
 
 export async function verifyEmail(req, res, next) {
-    const userId = req.user.sub;
+    const userId = req.user.id;
     const { token } = req.body;
 
     const response = await authService.verifyEmail(userId, token);
@@ -35,7 +35,7 @@ export async function verifyEmail(req, res, next) {
 }
 
 export async function resendEmailToken(req, res, next) {
-    const userId = req.user.sub;
+    const userId = req.user.id;
     const response = await authService.resendEmailVerificationToken(userId);
 
     return successResponse(res, {

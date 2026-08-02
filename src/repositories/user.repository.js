@@ -43,6 +43,14 @@ export async function findById(id) {
         where: {
             id: id,
         },
+        select: {
+            id: true,
+            email: true,
+            name: true,
+            role: true,
+            emailVerifiedAt: true,
+            suspendedAt: true,
+        },
     });
 }
     

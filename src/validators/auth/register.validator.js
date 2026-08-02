@@ -1,4 +1,5 @@
 import { body } from 'express-validator';
+import { UserRoleValues } from '../../utils/constants';
 
 export const registerValidator = [
     body('name')
@@ -20,4 +21,9 @@ export const registerValidator = [
         .withMessage('Password is required.')
         .isLength({ min: 8 })
         .withMessage('Password must be at least 8 characters.'),
+
+    body('role')
+        .optional()
+        .isIn(UserRoleValues)
+        .withMessage('Invalid role.'),
 ];
