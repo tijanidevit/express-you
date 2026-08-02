@@ -34,6 +34,19 @@ export async function verifyEmail(req, res, next) {
     });
 }
 
+export async function logout(req, res, next) {
+    const userId = req.user.id;
+    const accessToken = req.headers['authorization'].split(' ')[1];
+
+    const response = await authService.logout(userId, accessToken);
+
+    return successResponse(res, {
+        statusCode: 200,
+        message: 'Logged out successfully',
+        data: response
+    });
+}
+
 export async function resendEmailToken(req, res, next) {
     const userId = req.user.id;
     const response = await authService.resendEmailVerificationToken(userId);

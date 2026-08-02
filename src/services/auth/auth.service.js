@@ -2,6 +2,7 @@ import { StatusCodes } from 'http-status-codes';
 import * as userRepository from '../../repositories/user.repository.js';
 import * as emailVerificationTokenRepository from '../../repositories/email-verification-token.repository.js';
 import * as refreshTokenRepository from '../../repositories/refresh-token.repository.js';
+import * as revokedTokenRepository from '../../repositories/revoked-token.repository.js';
 import { AppError } from '../../utils/index.js';
 import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
@@ -54,6 +55,16 @@ export const login = async(data) => {
     const { accessToken, refreshToken } = await generateAccessAndRefreshTokens(user, prisma);
 
     return { user, accessToken, refreshToken };
+}
+
+export const logout = async (userId, accessToken) => {
+    const decoded = jwtService.verifyAccessToken(accessToken);
+    const expiresAt = new Date(decoded.exp * 1000);
+
+    await Promise.all([
+        revokedTokenRepository.create({ token: sha256(accessToken), expiresAt }),
+        refreshTokenRepository.revokeByUserId(userId),
+    ]);
 }
 
 

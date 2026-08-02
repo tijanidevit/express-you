@@ -20,4 +20,6 @@ router.use('/email', auth);
 router.post('/email/verify', emailVerifyValidator, validate, authController.verifyEmail);
 router.post('/email/resend', authController.resendEmailToken);
 
+router.post('/logout', auth, authController.logout);
+
 export default router;

@@ -47,3 +47,23 @@ export const deleteByToken = (token) => {
         }
     })
 }
+
+export const revokeByUserId = (userId) => {
+    return prisma.refreshToken.updateMany({
+        where: {
+            userId,
+            revokedAt: null,
+        },
+        data: {
+            revokedAt: new Date(),
+        },
+    });
+}
+
+export const deleteByUserId = (userId, db = prisma) => {
+    return db.refreshToken.deleteMany({
+        where: {
+            userId
+        }
+    })
+}

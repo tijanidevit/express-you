@@ -20,7 +20,7 @@ model User {
   id       String @id @default(uuid())
   name     String
   email    String @unique
-  phone    String @unique
+  phone    String? @unique
   password String
 
   role String @default("CUSTOMER") // CUSTOMER | COURIER | PROVIDER | ADMIN
@@ -73,6 +73,17 @@ model RefreshToken {
   createdAt DateTime  @default(now())
 
   @@index([userId])
+  @@index([expiresAt])
+}
+
+model RevokedToken {
+  id        String   @id @default(uuid())
+  token     String   @unique // SHA-256 hash of the raw access token
+  expiresAt DateTime // mirrors the JWT exp claim; used for cleanup
+
+  createdAt DateTime @default(now())
+
+  @@index([token])
   @@index([expiresAt])
 }
 
